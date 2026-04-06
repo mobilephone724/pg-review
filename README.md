@@ -33,3 +33,18 @@ opencode run --dir ./pg-review --command review-patch -- /absolute/path/to/postg
 - Prototype only: merge and deduplication are prompt-driven, not deterministic code
 - No support for multi-commit reviews
 - No CI or PR integration
+
+## First milestone
+
+At this stage only the `style` reviewer is fully implemented.
+
+Run it end-to-end through the orchestrator:
+
+```bash
+opencode run --dir ./pg-review --command review-patch -- /absolute/path/to/fixture-or-postgres-repo
+```
+
+Expected behavior:
+- style findings may appear inline
+- unimplemented reviewers should return empty arrays
+- the command should still produce a merged review output
