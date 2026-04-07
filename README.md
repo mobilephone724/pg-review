@@ -25,7 +25,7 @@ Prototype PostgreSQL patch reviewer built on OpenCode.
 ## Run
 
 ```bash
-opencode run --dir ./pg-review --command review-patch -- /absolute/path/to/postgres-repo
+opencode run --command review-patch -- /absolute/path/to/postgres-repo
 ```
 
 ## Current limits
@@ -41,10 +41,29 @@ At this stage only the `style` reviewer is fully implemented.
 Run it end-to-end through the orchestrator:
 
 ```bash
-opencode run --dir ./pg-review --command review-patch -- /absolute/path/to/fixture-or-postgres-repo
+opencode run --command review-patch -- /absolute/path/to/fixture-or-postgres-repo
 ```
 
 Expected behavior:
 - style findings may appear inline
 - unimplemented reviewers should return empty arrays
 - the command should still produce a merged review output
+
+## Fixture model
+
+Each fixture should be a tiny git repository with at least two commits:
+
+1. base commit with a small PostgreSQL-like C file
+2. patch commit introducing exactly one review target
+
+The review command always compares `HEAD~1` to `HEAD`.
+
+Recommended fixture domains:
+- style-violation
+- memory-leak
+- null-bounds
+- concurrency
+- wal-crash
+- signal
+- resource-leak
+- clean
