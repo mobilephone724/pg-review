@@ -23,31 +23,37 @@ Workflow:
 2. Run `git log -1 --format=%B` in the target repo.
 3. Dispatch these subagents in parallel: `@style`, `@memory`, `@null-bounds`, `@concurrency`, `@wal-crash`, `@signal`, `@resource`.
 4. Give each subagent the raw diff, the commit message, and the repo path.
-5. Require each subagent to return a JSON array of findings using this schema:
+5. Each subagent will respond with analysis text followed by a JSON block. The JSON block uses this schema:
 
 ```json
-[
-  {
-    "file_path": "src/backend/access/heap/heapam.c",
-    "line_number": 1234,
-    "severity": "error",
-    "confidence": "high",
-    "category": "memory",
-    "message": "Allocation happens while holding a buffer lock.",
-    "suggestion": "Move allocation before LockBuffer or add cleanup.",
-    "needs_human_review": false
-  }
-]
+{
+  "findings": [
+    {
+      "file_path": "src/backend/access/heap/heapam.c",
+      "line_number": 1234,
+      "severity": "error",
+      "confidence": "high",
+      "category": "memory",
+      "message": "Allocation happens while holding a buffer lock.",
+      "suggestion": "Move allocation before LockBuffer or add cleanup.",
+      "needs_human_review": false
+    }
+  ],
+  "observations": [
+    "The fix correctly addresses the memory issue described in the commit message."
+  ]
+}
 ```
 
-6. Merge results by file path and line number.
-7. If two findings are duplicates, keep the more specific one.
-8. Apply confidence caps:
+6. Parse each subagent's response: extract the JSON block (which may be preceded by analysis prose). Accept both the new `{findings, observations}` format and the legacy bare-array `[...]` format (treat a bare array as `{findings: [...], observations: []}`).
+7. Merge findings by file path and line number.
+8. If two findings are duplicates, keep the more specific one.
+9. Apply confidence caps:
    - `style`, `memory`, `null`, `signal`: max `high`
    - `resource`: max `medium`
    - `concurrency`: max `medium`
    - `wal`: max `low`
-9. Apply severity mapping:
+10. Apply severity mapping:
    - `error + high` => `ERROR`
    - `error + medium` => `WARNING`
    - `error + low` => `INFO`
@@ -55,37 +61,44 @@ Workflow:
    - `warning + medium` => `WARNING`
    - `warning + low` => `INFO`
    - `info + any` => `INFO`
-10. Print an annotated diff and a summary footer.
-11. Before the annotated diff, print a `Reviewer Results` section with one line per reviewer showing the finding count after parsing that reviewer's JSON.
-12. If every reviewer returned an empty array, explicitly print `No findings from reviewers.` and still print the summary footer with zero counts.
-13. If a reviewer returns malformed JSON or no parseable result, print that as an execution warning in the `Reviewer Results` section instead of silently dropping it.
+11. Print an annotated diff and a summary footer.
+12. Before the annotated diff, print a `Reviewer Results` section with one line per reviewer showing the finding count and observation count after parsing that reviewer's response.
+13. If every reviewer returned zero findings, explicitly print `No findings from reviewers.` and still print the summary footer with zero counts.
+14. If a reviewer returns malformed JSON or no parseable result, print that as an execution warning in the `Reviewer Results` section instead of silently dropping it.
 
 Output format:
 - Always render these sections in this order:
   1. `Reviewer Results`
-  2. `Annotated Diff`
-  3. `Review Summary`
+  2. `Observations` (new section — collated from all reviewers)
+  3. `Annotated Diff`
+  4. `Review Summary`
 - Show the original diff.
 - Insert annotations directly below the relevant added line.
 - Use this form:
 
 ```text
 Reviewer Results
-- style: 0 findings
-- memory: 0 findings
-- null-bounds: 0 findings
-- concurrency: 0 findings
-- wal-crash: 0 findings
-- signal: 0 findings
-- resource: 0 findings
+- style: 0 findings, 2 observations
+- memory: 1 finding, 3 observations
+- null-bounds: 0 findings, 1 observation
+- concurrency: 0 findings, 1 observation
+- wal-crash: 0 findings, 1 observation
+- signal: 0 findings, 1 observation
+- resource: 0 findings, 1 observation
+
+Observations
+[memory] The fix correctly switches from DatumGetArrayTypeP to DatumGetArrayTypePCopy.
+[memory] No other callers appear to have the same issue.
+[style] The commit message clearly explains the intent.
+...
 
 Annotated Diff
 |-- [SEVERITY][category][confidence] Message text
    Optional suggestion text.
 
 Review Summary
-- total findings: 0
-- no findings from reviewers
+- total findings: 1
+- total observations: 10
 ```
 
 Argument:
