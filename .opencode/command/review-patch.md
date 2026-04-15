@@ -15,6 +15,8 @@ Rules:
 - Emit findings only for style and correctness.
 - High-level design review is out of scope.
 - For concurrency and WAL/crash cases, prefer `needs-human-review` when uncertain.
+- Always show what each reviewer returned, even when that reviewer found nothing.
+- Never invent a new category name during merge. Preserve the category returned by the reviewer: `style`, `memory`, `null`, `concurrency`, `wal`, `signal`, or `resource`.
 
 Workflow:
 1. Run `git diff --no-ext-diff HEAD~1 HEAD` in the target repo.
@@ -54,15 +56,36 @@ Workflow:
    - `warning + low` => `INFO`
    - `info + any` => `INFO`
 10. Print an annotated diff and a summary footer.
+11. Before the annotated diff, print a `Reviewer Results` section with one line per reviewer showing the finding count after parsing that reviewer's JSON.
+12. If every reviewer returned an empty array, explicitly print `No findings from reviewers.` and still print the summary footer with zero counts.
+13. If a reviewer returns malformed JSON or no parseable result, print that as an execution warning in the `Reviewer Results` section instead of silently dropping it.
 
 Output format:
+- Always render these sections in this order:
+  1. `Reviewer Results`
+  2. `Annotated Diff`
+  3. `Review Summary`
 - Show the original diff.
 - Insert annotations directly below the relevant added line.
 - Use this form:
 
 ```text
+Reviewer Results
+- style: 0 findings
+- memory: 0 findings
+- null-bounds: 0 findings
+- concurrency: 0 findings
+- wal-crash: 0 findings
+- signal: 0 findings
+- resource: 0 findings
+
+Annotated Diff
 |-- [SEVERITY][category][confidence] Message text
    Optional suggestion text.
+
+Review Summary
+- total findings: 0
+- no findings from reviewers
 ```
 
 Argument:
